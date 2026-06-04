@@ -8,6 +8,7 @@ require_relative "../lib/downloads_uploader"
 require_relative "../lib/tasks"
 
 RSpec.describe Tasks do
+
   subject(:tasks) { described_class.new }
 
   let(:formatted_date) { (Date.today - 2).strftime("%Y-%m-%d") }
@@ -57,7 +58,7 @@ RSpec.describe Tasks do
   describe "#update_daily_downloads" do
     it "fetches and calls DownloadsUploader with the correct values" do
       ClimateControl.modify(env_vars) do
-        tasks.update_daily_downloads
+        tasks.update_daily_downloads(date: formatted_date)
       end
 
       expect(SalesReportsFetcher).to have_received(:new).with(
