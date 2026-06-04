@@ -1,0 +1,44 @@
+name: Scheduled daily downloads
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron:  '0 12 * * *'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-scheduled
+  cancel-in-progress: true
+
+jobs:
+  upload-daily-downloads:
+    name: Upload daily downloads
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@44c2b7a8a4ea60a981eaca3cf939b5f4305c123b # pin@v4.1.5
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@a4effe49ee8ee5b8b5091268c473a4628afb5651 # pin@v1.245.0
+        with:
+          ruby-version: '3.4.4'
+          bundler-cache: true
+
+      - name: Get Secrets
+        uses: bitwarden/sm-action@14f92f1d294ae3c2b6a3845d389cd2c318b0dfd8 # pin@v2.2.0
+        with:
+          access_token: ${{ secrets.BW_ACCESS_TOKEN }}
+          base_url: https://vault.bitwarden.eu
+          secrets: |
+            79b147fa-9360-495d-a95c-b45200a725ec > ASC_VENDOR_NUMBER
+            53d1493d-00d4-486a-aa95-b45e0102cc17 > ASC_APP_ID
+            8d0a6ed9-5022-4e6f-8997-b45200a4a765 > ASC_REPORTS_KEY_ID
+            6ea70032-a06f-4a5f-80be-b45200a4e6e1 > ASC_REPORTS_KEY
+            4a80f737-958c-46c4-abaf-b45e01034c02 > ASC_REPORTS_ISSUER_ID
+            7b8ea608-1224-4df4-bbfa-b45e0101581b > GCP_DOWNLOADS_KEY
+
+      - name: Bundle
+        run: bundle install
+
+      - name: Upload daily downloads
+        run: bundle exec rake update_daily_downloads
