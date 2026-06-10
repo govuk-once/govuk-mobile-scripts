@@ -35,7 +35,9 @@ jobs:
             8d0a6ed9-5022-4e6f-8997-b45200a4a765 > ASC_REPORTS_KEY_ID
             6ea70032-a06f-4a5f-80be-b45200a4e6e1 > ASC_REPORTS_KEY
             4a80f737-958c-46c4-abaf-b45e01034c02 > ASC_REPORTS_ISSUER_ID
-            7b8ea608-1224-4df4-bbfa-b45e0101581b > GCP_DOWNLOADS_KEY
+            7b8ea608-1224-4df4-bbfa-b45e0101581b > BIG_QUERY_GCP_KEY
+            39653ff4-54da-4142-88be-b46400f0607e > GOOGLE_PLAY_BUCKET_NAME
+            21d8c947-f236-443f-ba9f-b46400e874a5 > GOOGLE_PLAY_STATS_GCP_KEY
 
       - name: Bundle
         run: bundle install
