@@ -7,6 +7,7 @@ gem "rake"
 gem "csv"
 gem "pry"
 gem "google-cloud-bigquery"
+gem "google-cloud-storage"
 
 gem "rspec"
 gem "climate_control"
