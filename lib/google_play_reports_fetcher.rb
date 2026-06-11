@@ -13,9 +13,9 @@ class GooglePlayReportsFetcher
     @env_params = env_params
   end
 
-  def fetch(date:)
+  def fetch_downloads_count(date:)
     file = bucket.file(gcs_blob_name(date))
-    if file.nil?
+    unless file
       warn "Google Play installs file not found for #{date}"
       exit 1
     end
@@ -24,7 +24,7 @@ class GooglePlayReportsFetcher
     rows = parse_installs_csv(io)
 
     row = rows.find { |r| r["Date"] == date }
-    if row.nil?
+    unless row
       warn "No Google Play data found for date #{date}"
       exit 1
     end

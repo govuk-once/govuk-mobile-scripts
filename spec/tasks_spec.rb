@@ -18,14 +18,14 @@ RSpec.describe Tasks do
 
   let(:env_vars) do
     {
-      "ASC_APP_ID"            => "123456789",
-      "ASC_VENDOR_NUMBER"     => "VEND123",
-      "ASC_REPORTS_ISSUER_ID" => "issuer-id",
-      "ASC_REPORTS_KEY_ID"    => "key-id",
-      "ASC_REPORTS_KEY"       => "asc-fake-key",
-      "BIG_QUERY_GCP_KEY"     => "gcp-fake-key",
-      "GOOGLE_PLAY_BUCKET_NAME"        => "pubsite_prod_rev_12345678",
-      "GOOGLE_PLAY_STATS_GCP_KEY"    => "gcp-play-fake-key"
+      "ASC_APP_ID"                => "123456789",
+      "ASC_VENDOR_NUMBER"         => "VEND123",
+      "ASC_REPORTS_ISSUER_ID"     => "issuer-id",
+      "ASC_REPORTS_KEY_ID"        => "key-id",
+      "ASC_REPORTS_KEY"           => "asc-fake-key",
+      "BIG_QUERY_GCP_KEY"         => "gcp-fake-key",
+      "GOOGLE_PLAY_BUCKET_NAME"   => "pubsite_prod_rev_12345678",
+      "GOOGLE_PLAY_STATS_GCP_KEY" => "gcp-play-fake-key"
 
     }
   end
@@ -52,11 +52,11 @@ RSpec.describe Tasks do
   before do
     allow(SalesReportsFetcher).to receive(:new)
       .and_return(sales_fetcher_double)
-    allow(sales_fetcher_double).to receive(:fetch).and_return(rows)
+    allow(sales_fetcher_double).to receive(:fetch_downloads_count).and_return(15)
 
     allow(GooglePlayReportsFetcher).to receive(:new)
       .and_return(gp_fetcher_double)
-    allow(gp_fetcher_double).to receive(:fetch).and_return(77)
+    allow(gp_fetcher_double).to receive(:fetch_downloads_count).and_return(77)
 
     allow(DownloadsUploader).to receive(:new)
       .and_return(downloads_uploader_double)
@@ -94,7 +94,6 @@ RSpec.describe Tasks do
 
         expect(SalesReportsFetcher).to have_received(:new).with(
           frequency: "DAILY",
-          date: explicit_date,
           subtype: "SUMMARY",
           type: "SALES",
           env_params: {

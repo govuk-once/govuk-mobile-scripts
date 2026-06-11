@@ -2,38 +2,33 @@
 # frozen_string_literal: true
 #
 require_relative "token_generator"
+require_relative "retrying_http_client"
 
-require 'net/http'
 require 'csv'
 
 class SalesReportsFetcher
-  attr_accessor :frequency, :date, :subtype, :type, :env_params
+  include RetryingHttpClient
+
+  attr_accessor :frequency, :subtype, :type, :env_params
 
   SALES_REPORTS_API = URI('https://api.appstoreconnect.apple.com/v1/salesReports')
 
-  def initialize(frequency:, date:, subtype:, type:, env_params:)
+  def initialize(frequency:, subtype:, type:, env_params:)
     @frequency = frequency
-    @date = date
     @subtype = subtype
     @type = type
     @env_params = env_params
   end
 
-  def fetch
+  def fetch_downloads_count(date:)
     token = TokenGenerator.new(env_params: env_params).generate
-    SALES_REPORTS_API.query = URI.encode_www_form(sales_reports_params)
+    headers = { token: token }
+    params = sales_reports_params(date: date)
+
+    SALES_REPORTS_API.query = URI.encode_www_form(params)
     uri = SALES_REPORTS_API
-    req = Net::HTTP::Get.new(uri)
-    req['Authorization'] = "Bearer #{token}"
 
-    https = Net::HTTP.new(uri.host, uri.port)
-    https.use_ssl = true
-    res = https.request(req)
-
-    unless res.is_a?(Net::HTTPSuccess)
-      warn "Request failed: #{res.code} #{res.body}"
-      exit 1
-    end
+    res = get(uri, headers: headers)
 
     gz_data = res.body
     tsv = Zlib::GzipReader.new(StringIO.new(gz_data)).read
@@ -48,10 +43,18 @@ class SalesReportsFetcher
     CSV.new(tsv, col_sep: "\t", headers: true).each do |row|
       rows << row.to_h
     end
-    rows
+
+    govuk_download_rows = rows.select do |row|
+      row["Apple Identifier"] == env_params[:app_id] &&
+        row["Product Type Identifier"] == "1"
+    end
+
+    # dimensions returned for each platform (e.g iPhone + iPad)
+    cross_platform_downloads = govuk_download_rows.sum { |r| r['Units'].to_i }
+    cross_platform_downloads
   end
 
-  def sales_reports_params
+  def sales_reports_params(date:)
     {
       'filter[frequency]' => frequency,
       'filter[reportDate]' => date,
