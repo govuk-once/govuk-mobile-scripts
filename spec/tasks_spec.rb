@@ -73,15 +73,21 @@ RSpec.describe Tasks do
         end
 
         expect(downloads_uploader_double).to have_received(:upload_daily_downloads).with(
-          count: 15,
-          date:  ios_default_date,
-          platform: "iOS"
-        )
-
-        expect(downloads_uploader_double).to have_received(:upload_daily_downloads).with(
-          count: 77,
-          date:  android_default_date,
-          platform: "Android"
+          download_rows: [
+            {
+              count: 15,
+              date:  ios_default_date,
+              platform: "iOS"
+            },
+            {
+              count: 77,
+              date:  android_default_date,
+              platform: "Android"
+            }
+          ],
+          insert_ids: [
+            "downloads-iOS-#{ios_default_date}", "downloads-Android-#{android_default_date}"
+          ]
         )
       end
     end
@@ -105,12 +111,6 @@ RSpec.describe Tasks do
           }
         )
 
-        expect(downloads_uploader_double).to have_received(:upload_daily_downloads).with(
-          count: 15,
-          date:  explicit_date,
-          platform: "iOS"
-        )
-
         expect(GooglePlayReportsFetcher).to have_received(:new).with(
           env_params: {
             bucket_name: env_vars["GOOGLE_PLAY_BUCKET_NAME"],
@@ -119,9 +119,21 @@ RSpec.describe Tasks do
         )
 
         expect(downloads_uploader_double).to have_received(:upload_daily_downloads).with(
-          count: 77,
-          date:  explicit_date,
-          platform: "Android"
+          download_rows: [
+            {
+              count: 15,
+              date:  explicit_date,
+              platform: "iOS"
+            },
+            {
+              count: 77,
+              date:  explicit_date,
+              platform: "Android"
+            }
+          ],
+          insert_ids: [
+            "downloads-iOS-#{explicit_date}", "downloads-Android-#{explicit_date}"
+          ]
         )
       end
     end

@@ -18,7 +18,18 @@ RSpec.describe DownloadsUploader do
   let(:insert_result)   { double("InsertResult") }
 
   let(:count) { 1000 }
-  let(:date)  { Date.new(2026, 6, 2) }
+  let(:date)  { "2026-06-02" }
+  let(:platform) { "iOS" }
+  let(:rows) {
+    [
+      {
+        date: date,
+        count: count,
+        platform: platform
+      }
+    ]
+  }
+  let(:insert_ids) { ["downloads-iOS-2026-06-02"] }
 
   before do
     allow(Google::Cloud::Bigquery).to receive(:new)
@@ -46,22 +57,22 @@ RSpec.describe DownloadsUploader do
           {
             date: date,
             count: count,
-            platform: "iOS"
+            platform: platform
           }
         ],
-        insert_ids: ["downloads-iOS-2026-06-02"]
+        insert_ids: insert_ids
       ).and_return(insert_result)
 
-      uploader.upload_daily_downloads(count: count, date: date, platform: "iOS")
+      uploader.upload_daily_downloads(download_rows: rows, insert_ids: insert_ids)
     end
 
     context "when insert succeeds" do
       it "prints a success message" do
         allow(insert_result).to receive(:success?).and_return(true)
 
-        expect(uploader).to receive(:puts).with("Inserted downloads for iOS")
+        expect(uploader).to receive(:puts).with("Inserted downloads")
 
-        uploader.upload_daily_downloads(count: count, date: date, platform: "iOS")
+        uploader.upload_daily_downloads(download_rows: rows, insert_ids: insert_ids)
       end
     end
 
@@ -72,9 +83,9 @@ RSpec.describe DownloadsUploader do
         allow(insert_result).to receive(:success?).and_return(false)
         allow(insert_result).to receive(:insert_errors).and_return([error_row])
 
-        expect(uploader).to receive(:warn).with("Insert error for iOS: #{error_row.errors}")
+        expect(uploader).to receive(:warn).with("Insert error for #{error_row}")
 
-        uploader.upload_daily_downloads(count: count, date: date, platform: "iOS")
+        uploader.upload_daily_downloads(download_rows: rows, insert_ids: insert_ids)
       end
     end
   end

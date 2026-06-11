@@ -12,18 +12,25 @@ class Tasks
 
     uploader = DownloadsUploader.new(env_params: daily_downloads_big_query_env_params)
 
-    puts "Uploading to BigQuery..."
+    puts "Uploading iOS to BigQuery..."
+
+    download_rows = [
+      {
+        date: ios_date,
+        count: fetch_iOS_downloads_count(ios_date),
+        platform: "iOS",
+      },
+      {
+        date: android_date,
+        count: fetch_android_downloads_count(android_date),
+        platform: "Android",
+      }
+    ]
+    insert_ids = ["downloads-iOS-#{ios_date}", "downloads-Android-#{android_date}"]
 
     uploader.upload_daily_downloads(
-      count: fetch_iOS_downloads_count(ios_date),
-      date: ios_date,
-      platform: "iOS"
-    )
-
-    uploader.upload_daily_downloads(
-      count: fetch_android_downloads_count(android_date),
-      date: android_date,
-      platform: "Android"
+      download_rows: download_rows,
+      insert_ids: insert_ids
     )
   end
 
