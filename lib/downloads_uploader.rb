@@ -16,15 +16,14 @@ class DownloadsUploader
     table   = dataset.table("daily_downloads")
 
     bq_rows = [{
-      insert_id: "downloads-#{platform}-#{date}",
-      json: {
-        date: date,
-        count: count,
-        platform: platform
-      }
+      date: date,
+      count: count,
+      platform: platform
     }]
+    insert_id = "downloads-#{platform}-#{date}"
 
-    result = table.insert(bq_rows)
+    result = table.insert(bq_rows, insert_ids: [insert_id])
+
     if result.success?
       puts "Inserted downloads for #{platform}"
     else
