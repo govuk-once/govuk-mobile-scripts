@@ -44,9 +44,12 @@ RSpec.describe DownloadsUploader do
       expect(table).to receive(:insert).with(
         [
           {
-            date: date,
-            count: count,
-            platform: "iOS"
+            insert_id: "downloads-iOS-2026-06-02",
+            json: {
+              date: date,
+              count: count,
+              platform: "iOS"
+            }
           }
         ]
       ).and_return(insert_result)

@@ -16,9 +16,12 @@ class DownloadsUploader
     table   = dataset.table("daily_downloads")
 
     bq_rows = [{
-      date: date,
-      count: count,
-      platform: platform
+      insert_id: "downloads-#{platform}-#{date}",
+      json: {
+        date: date,
+        count: count,
+        platform: platform
+      }
     }]
 
     result = table.insert(bq_rows)
