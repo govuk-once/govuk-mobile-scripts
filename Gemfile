@@ -8,6 +8,7 @@ gem "csv"
 gem "pry"
 gem "google-cloud-bigquery"
 gem "google-cloud-storage"
+gem "retriable"
 
 gem "rspec"
 gem "climate_control"

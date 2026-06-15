@@ -126,6 +126,7 @@ DEPENDENCIES
   jwt
   pry
   rake
+  retriable
   rspec
 
 CHECKSUMS

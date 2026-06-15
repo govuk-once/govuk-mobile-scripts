@@ -3,8 +3,12 @@ name: Ad hoc daily downloads
 on:
   workflow_dispatch:
     inputs:
-      report_date:
-        description: "Date for the report YYYY-MM-DD"
+      start_date:
+        description: "Start date for the report YYYY-MM-DD"
+        required: true
+        type: string
+      end_date:
+        description: "End date for the report YYYY-MM-DD"
         required: true
         type: string
 
@@ -46,4 +50,4 @@ jobs:
         run: bundle install
 
       - name: Upload daily downloads for date
-        run: bundle exec rake update_daily_downloads[${{ github.event.inputs.report_date }}]
+        run: bundle exec rake update_daily_downloads[${{ github.event.inputs.start_date }},${{ github.event.inputs.end_date }}]

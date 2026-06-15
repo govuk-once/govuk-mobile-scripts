@@ -12,18 +12,25 @@ class Tasks
 
     uploader = DownloadsUploader.new(env_params: daily_downloads_big_query_env_params)
 
-    puts "Uploading to BigQuery..."
+    puts "Uploading iOS to BigQuery..."
+
+    download_rows = [
+      {
+        date: ios_date,
+        count: fetch_iOS_downloads_count(ios_date),
+        platform: "iOS",
+      },
+      {
+        date: android_date,
+        count: fetch_android_downloads_count(android_date),
+        platform: "Android",
+      }
+    ]
+    insert_ids = ["downloads-iOS-#{ios_date}", "downloads-Android-#{android_date}"]
 
     uploader.upload_daily_downloads(
-      count: fetch_iOS_downloads_count(ios_date),
-      date: ios_date,
-      platform: "iOS"
-    )
-
-    uploader.upload_daily_downloads(
-      count: fetch_android_downloads_count(android_date),
-      date: android_date,
-      platform: "Android"
+      download_rows: download_rows,
+      insert_ids: insert_ids
     )
   end
 
@@ -32,25 +39,15 @@ class Tasks
   def fetch_iOS_downloads_count(date)
     salesReports = SalesReportsFetcher.new(
       frequency: "DAILY",
-      date: date,
       subtype: "SUMMARY",
       type: "SALES",
       env_params: daily_downloads_asc_env_params
     )
 
     puts "Fetching sales reports..."
-    rows = salesReports.fetch
-
-    # Product Type Identifier 1 == first time downloads
-    govuk_download_rows = rows.select do |row|
-      row["Apple Identifier"] == daily_downloads_asc_env_params[:app_id] &&
-        row["Product Type Identifier"] == "1"
-    end
-
-    # dimensions returned for each platform (e.g iPhone + iPad)
-    cross_platform_downloads = govuk_download_rows.sum { |r| r['Units'].to_i }
-    puts "#{cross_platform_downloads} downloads for iOS on #{date}"
-    cross_platform_downloads
+    count = salesReports.fetch_downloads_count(date: date)
+    puts "#{count} downloads for iOS on #{date}"
+    count
   end
 
   def daily_downloads_asc_env_params
@@ -65,7 +62,8 @@ class Tasks
 
   def fetch_android_downloads_count(date)
     fetcher = GooglePlayReportsFetcher.new(env_params: daily_downloads_google_play_env_params)
-    count = fetcher.fetch(date: date)
+    puts "Fetching Google Play reports..."
+    count = fetcher.fetch_downloads_count(date: date)
     puts "#{count} downloads for Android on #{date}"
     count
   end

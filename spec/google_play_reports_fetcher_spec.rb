@@ -33,7 +33,7 @@ RSpec.describe GooglePlayReportsFetcher do
     StringIO.new("\xFF\xFE".b + content.encode("UTF-16LE").b)
   end
 
-  describe "#fetch" do
+  describe "#fetch_downloads_count" do
     context "when the file exists and contains the target date" do
       let(:csv_content) do
         utf16_csv(
@@ -51,7 +51,7 @@ RSpec.describe GooglePlayReportsFetcher do
       end
 
       it "returns the integer count for the requested date" do
-        expect(fetcher.fetch(date: date)).to eq(99)
+        expect(fetcher.fetch_downloads_count(date: date)).to eq(99)
       end
     end
 
@@ -62,7 +62,7 @@ RSpec.describe GooglePlayReportsFetcher do
 
       it "warns and exits with status 1" do
         expect(fetcher).to receive(:warn).with("Google Play installs file not found for #{date}")
-        expect { fetcher.fetch(date: date) }.to raise_error(SystemExit) do |e|
+        expect { fetcher.fetch_downloads_count(date: date) }.to raise_error(SystemExit) do |e|
           expect(e.status).to eq(1)
         end
       end
@@ -80,7 +80,7 @@ RSpec.describe GooglePlayReportsFetcher do
 
       it "warns and exits with status 1" do
         expect(fetcher).to receive(:warn).with("No Google Play data found for date #{date}")
-        expect { fetcher.fetch(date: date) }.to raise_error(SystemExit) do |e|
+        expect { fetcher.fetch_downloads_count(date: date) }.to raise_error(SystemExit) do |e|
           expect(e.status).to eq(1)
         end
       end

@@ -11,22 +11,17 @@ class DownloadsUploader
     @env_params = env_params
   end
 
-  def upload_daily_downloads(count:, date:, platform:)
+  def upload_daily_downloads(download_rows:, insert_ids:)
     dataset = bigquery_client.dataset("app_downloads")
     table   = dataset.table("daily_downloads")
 
-    bq_rows = [{
-      date: date,
-      count: count,
-      platform: platform
-    }]
+    result = table.insert(download_rows, insert_ids: insert_ids)
 
-    result = table.insert(bq_rows)
     if result.success?
-      puts "Inserted downloads for #{platform}"
+      puts "Inserted downloads"
     else
       result.insert_errors.each do |error_row|
-        warn "Insert error for #{platform}: #{error_row.errors}"
+        warn "Insert error for #{error_row}"
       end
     end
   end
