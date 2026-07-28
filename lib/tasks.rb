@@ -8,7 +8,7 @@ require_relative "google_play_reports_fetcher"
 class Tasks
   def update_daily_downloads(date: nil)
     ios_date     = date || (Date.today - 2).strftime('%Y-%m-%d')
-    android_date = date || (Date.today - 5).strftime('%Y-%m-%d')
+    android_date = date || (Date.today - 7).strftime('%Y-%m-%d')
 
     uploader = DownloadsUploader.new(env_params: daily_downloads_big_query_env_params)
 

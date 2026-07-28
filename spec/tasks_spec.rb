@@ -13,7 +13,7 @@ RSpec.describe Tasks do
   subject(:tasks) { described_class.new }
 
   let(:ios_default_date)     { (Date.today - 2).strftime("%Y-%m-%d") }
-  let(:android_default_date) { (Date.today - 5).strftime("%Y-%m-%d") }
+  let(:android_default_date) { (Date.today - 7).strftime("%Y-%m-%d") }
   let(:explicit_date)        { "2026-01-15" }
 
   let(:env_vars) do
