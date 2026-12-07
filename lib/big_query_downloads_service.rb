@@ -1,4 +1,3 @@
-#!/usr/bin/env ruby
 # frozen_string_literal: true
 
 require "json"
@@ -29,7 +28,7 @@ class BigQueryDownloadsService
   def existing_downloads(start_date, end_date)
     sql = <<~SQL
     SELECT DISTINCT platform, date
-    FROM `#{table}`
+    FROM `#{table.project_id}.#{table.dataset_id}.#{table.table_id}`
     WHERE date BETWEEN @start_date AND @end_date
       AND count IS NOT NULL
     SQL
