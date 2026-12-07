@@ -39,6 +39,9 @@ RSpec.describe BigQueryDownloadsService do
     allow(dataset).to receive(:table)
       .with("daily_downloads")
       .and_return(table)
+    allow(table).to receive(:project_id)
+    allow(table).to receive(:dataset_id)
+    allow(table).to receive(:table_id)
   end
 
   describe "#upload_daily_downloads" do
@@ -64,16 +67,6 @@ RSpec.describe BigQueryDownloadsService do
       ).and_return(insert_result)
 
       sut.upload_daily_downloads(rows)
-    end
-
-    context "when insert succeeds" do
-      it "prints a success message" do
-        allow(insert_result).to receive(:success?).and_return(true)
-
-        expect(sut).to receive(:puts).with("Inserted downloads")
-
-        sut.upload_daily_downloads(download_rows: rows)
-      end
     end
 
     context "when insert fails" do

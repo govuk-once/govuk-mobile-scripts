@@ -39,7 +39,7 @@ class Tasks
           puts "Uploaded #{platform} #{iso_date}: #{count}"
           sleep(2)
         rescue StandardError => e
-          failures << "#{platform} #{iso_date}: #{e.message}"
+          failures << "#{platform} #{iso_date}: #{e.class}: #{e.message}"
         end
       end
     end
