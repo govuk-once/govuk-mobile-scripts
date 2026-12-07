@@ -1,6 +1,8 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+require_relative "client_errors"
+
 require "json"
 require "date"
 require "csv"
@@ -9,15 +11,20 @@ require "google/cloud/storage"
 class GooglePlayReportsFetcher
   attr_accessor :env_params
 
+  DOWNLOADS_PLATFORM = "Android"
+
   def initialize(env_params:)
     @env_params = env_params
+  end
+
+  def downloads_platform
+    DOWNLOADS_PLATFORM
   end
 
   def fetch_downloads_count(date:)
     file = bucket.file(gcs_blob_name(date))
     unless file
-      warn "Google Play installs file not found for #{date}"
-      exit 1
+      raise ClientErrors::MissingReportError
     end
 
     io = file.download
@@ -25,8 +32,7 @@ class GooglePlayReportsFetcher
 
     row = rows.find { |r| r["Date"] == date }
     unless row
-      warn "No Google Play data found for date #{date}"
-      exit 1
+      raise ClientErrors::MissingReportError
     end
 
     row["Daily Device Installs"].to_i

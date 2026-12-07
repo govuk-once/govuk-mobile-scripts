@@ -2,52 +2,77 @@
 # frozen_string_literal: true
 
 require_relative "sales_reports_fetcher"
-require_relative "downloads_uploader"
+require_relative "big_query_downloads_service"
 require_relative "google_play_reports_fetcher"
 
 class Tasks
-  def update_daily_downloads(date: nil)
-    ios_date     = date || (Date.today - 2).strftime('%Y-%m-%d')
-    android_date = date || (Date.today - 8).strftime('%Y-%m-%d')
-
-    uploader = DownloadsUploader.new(env_params: daily_downloads_big_query_env_params)
-
-    puts "Uploading iOS to BigQuery..."
-
-    download_rows = [
-      {
-        date: ios_date,
-        count: fetch_iOS_downloads_count(ios_date),
-        platform: "iOS",
-      },
-      {
-        date: android_date,
-        count: fetch_android_downloads_count(android_date),
-        platform: "Android",
-      }
-    ]
-    insert_ids = ["downloads-iOS-#{ios_date}", "downloads-Android-#{android_date}"]
-
-    uploader.upload_daily_downloads(
-      download_rows: download_rows,
-      insert_ids: insert_ids
+  def update_daily_downloads(start_date:, end_date:)
+    bq_downloads_service = BigQueryDownloadsService.new(
+      env_params: daily_downloads_big_query_env_params
     )
+
+    existing_downloads = bq_downloads_service.existing_downloads(
+      start_date, end_date
+    ).to_set
+
+
+    failures = []
+
+    fetchers.each do |fetcher|
+      (start_date..end_date).each do |day|
+        iso_date = day.iso8601
+        platform = fetcher.downloads_platform
+
+        if existing_downloads.include?([platform, iso_date])
+          puts "Existing download count #{platform} #{iso_date}"
+          next
+        end
+
+        begin
+          count = fetcher.fetch_downloads_count(date: iso_date)
+          puts "#{count} downloads for #{platform} on #{iso_date}"
+          bq_downloads_service.upload_daily_downloads(
+            [
+              { platform: platform, date: iso_date, count: count }
+            ]
+          )
+          puts "Uploaded #{platform} #{iso_date}: #{count}"
+          sleep(2)
+        rescue StandardError => e
+          failures << "#{platform} #{iso_date}: #{e.message}"
+        end
+      end
+    end
+
+    if failures.count > 4
+      raise "Download sync errors:\n#{failures.join("\n")}"
+    elsif failures.count > 0
+      warn "Download sync errors:\n#{failures.join("\n")}"
+    end
   end
 
   private
 
-  def fetch_iOS_downloads_count(date)
-    salesReports = SalesReportsFetcher.new(
+  def fetchers
+    [
+      sales_reports_fetcher,
+      google_play_reports_fetcher
+   ]
+  end
+
+  def sales_reports_fetcher
+    @sales_reports_fetcher ||= SalesReportsFetcher.new(
       frequency: "DAILY",
       subtype: "SUMMARY",
       type: "SALES",
       env_params: daily_downloads_asc_env_params
     )
+  end
 
-    puts "Fetching sales reports..."
-    count = salesReports.fetch_downloads_count(date: date)
-    puts "#{count} downloads for iOS on #{date}"
-    count
+  def google_play_reports_fetcher
+    @google_play_reports_fetcher ||= GooglePlayReportsFetcher.new(
+      env_params: daily_downloads_google_play_env_params
+    )
   end
 
   def daily_downloads_asc_env_params
@@ -58,14 +83,6 @@ class Tasks
       key_id: ENV.fetch('ASC_REPORTS_KEY_ID'),
       key: ENV.fetch('ASC_REPORTS_KEY')
     }
-  end
-
-  def fetch_android_downloads_count(date)
-    fetcher = GooglePlayReportsFetcher.new(env_params: daily_downloads_google_play_env_params)
-    puts "Fetching Google Play reports..."
-    count = fetcher.fetch_downloads_count(date: date)
-    puts "#{count} downloads for Android on #{date}"
-    count
   end
 
   def daily_downloads_big_query_env_params
