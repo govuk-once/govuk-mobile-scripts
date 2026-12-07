@@ -1,12 +1,11 @@
-# spec/downloads_uploader_spec.rb
-# spec/downloads_uploader_spec.rb
 # frozen_string_literal: true
 
 require "google/cloud/bigquery"
-require_relative "../lib/downloads_uploader"
+require_relative "../lib/big_query_downloads_service"
+require_relative "../lib/client_errors.rb"
 
-RSpec.describe DownloadsUploader do
-  subject(:uploader) do
+RSpec.describe BigQueryDownloadsService do
+  subject(:sut) do
     described_class.new(
       env_params: { gcp_key: { "key" => "value" }.to_json }
     )
@@ -15,7 +14,6 @@ RSpec.describe DownloadsUploader do
   let(:bigquery_client) { double("BigqueryClient") }
   let(:dataset)         { double("BigqueryDataset") }
   let(:table)           { double("BigqueryTable") }
-  let(:insert_result)   { double("InsertResult") }
 
   let(:count) { 1000 }
   let(:date)  { "2026-06-02" }
@@ -29,7 +27,6 @@ RSpec.describe DownloadsUploader do
       }
     ]
   }
-  let(:insert_ids) { ["downloads-iOS-2026-06-02"] }
 
   before do
     allow(Google::Cloud::Bigquery).to receive(:new)
@@ -42,15 +39,19 @@ RSpec.describe DownloadsUploader do
     allow(dataset).to receive(:table)
       .with("daily_downloads")
       .and_return(table)
-
-    allow(table).to receive(:insert)
-      .and_return(insert_result)
   end
 
   describe "#upload_daily_downloads" do
+    let(:insert_result)   { double("InsertResult") }
+
+    before do
+      allow(table).to receive(:insert)
+        .and_return(insert_result)
+    end
+
     it "inserts a row into BigQuery with the correct data" do
       allow(insert_result).to receive(:success?).and_return(true)
-      allow(uploader).to receive(:puts)
+      allow(sut).to receive(:puts)
 
       expect(table).to receive(:insert).with(
         [
@@ -59,34 +60,52 @@ RSpec.describe DownloadsUploader do
             count: count,
             platform: platform
           }
-        ],
-        insert_ids: insert_ids
+        ]
       ).and_return(insert_result)
 
-      uploader.upload_daily_downloads(download_rows: rows, insert_ids: insert_ids)
+      sut.upload_daily_downloads(rows)
     end
 
     context "when insert succeeds" do
       it "prints a success message" do
         allow(insert_result).to receive(:success?).and_return(true)
 
-        expect(uploader).to receive(:puts).with("Inserted downloads")
+        expect(sut).to receive(:puts).with("Inserted downloads")
 
-        uploader.upload_daily_downloads(download_rows: rows, insert_ids: insert_ids)
+        sut.upload_daily_downloads(download_rows: rows)
       end
     end
 
     context "when insert fails" do
       let(:error_row) { double("ErrorRow", errors: [{ reason: "invalid", message: "bad data" }]) }
 
-      it "prints warnings for each insert error" do
+      it "raises an error" do
         allow(insert_result).to receive(:success?).and_return(false)
         allow(insert_result).to receive(:insert_errors).and_return([error_row])
 
-        expect(uploader).to receive(:warn).with("Insert error for #{error_row}")
-
-        uploader.upload_daily_downloads(download_rows: rows, insert_ids: insert_ids)
+        expect { sut.upload_daily_downloads(rows) }
+          .to raise_error(ClientErrors::BigQueryInsertError)
       end
+    end
+  end
+
+  describe "#existing_downloads" do
+    it "returns existing downloads" do
+      start_date = Date.new(2026, 11, 1)
+      end_date   = Date.new(2026, 11, 30)
+
+      query_result = double("query result", all: [
+        { platform: "iOS", date: Date.new(2026, 11, 24) }
+      ])
+
+      allow(bigquery_client).to receive(:query).with(
+        a_string_including("SELECT DISTINCT platform, date"),
+        params: { start_date: start_date, end_date: end_date },
+        types:  { start_date: :DATE, end_date: :DATE }
+      ).and_return(query_result)
+
+      expect(sut.existing_downloads(start_date, end_date))
+        .to eq([["iOS", "2026-11-24"]])
     end
   end
 end

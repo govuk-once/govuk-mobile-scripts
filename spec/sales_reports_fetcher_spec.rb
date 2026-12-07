@@ -1,11 +1,12 @@
-## spec/sales_reports_fetcher_spec.rb
 # frozen_string_literal: true
+#
+require_relative "../lib/sales_reports_fetcher"
+require_relative "../lib/client_errors"
 
 require "net/http"
 require "zlib"
 require "stringio"
 require "csv"
-require_relative "../lib/sales_reports_fetcher"
 
 RSpec.describe SalesReportsFetcher do
   let(:frequency)   { "DAILY" }
@@ -47,7 +48,10 @@ RSpec.describe SalesReportsFetcher do
       let(:response) do
         instance_double(
           Net::HTTPSuccess,
-          body: gzipped(tsv_body)
+          {
+            body: gzipped(tsv_body),
+            code: 200
+          }
         )
       end
 
@@ -66,9 +70,8 @@ RSpec.describe SalesReportsFetcher do
         expect(TokenGenerator).to have_received(:new).with(env_params: env_params)
         expect(token_generator_double).to have_received(:generate)
 
-        expect(captured_headers).to eq(headers: { token: dummy_token })
-
         query = URI.decode_www_form(captured_uri.query).to_h
+        expect(captured_headers).to eq(headers: { token: dummy_token })
         expect(query).to include(
           "filter[frequency]"     => frequency,
           "filter[reportDate]"    => date,
@@ -99,7 +102,10 @@ RSpec.describe SalesReportsFetcher do
       let(:response) do
         instance_double(
           Net::HTTPSuccess,
-          body: gzipped(tsv_body)
+          {
+            body: gzipped(tsv_body),
+            code: 200
+          }
         )
       end
 
@@ -109,6 +115,58 @@ RSpec.describe SalesReportsFetcher do
         downloads = fetcher.fetch_downloads_count(date: date)
 
         expect(downloads).to eq(0)
+      end
+
+      context "when a 404/500 is returned" do
+        let(:tsv_body) do
+          <<~TSV
+          Provider\tSKU\tUnits\tApple Identifier\tProduct Type Identifier
+          MyVendor\tapp.sku\t3\tsome-other-id\t1
+          MyVendor\tapp.sku\t2\t#{env_params[:app_id]}\t7
+          TSV
+        end
+
+        let(:response) do
+          instance_double(
+            Net::HTTPServerError,
+            {
+              code: 500
+            }
+          )
+        end
+
+        it "raises an error" do
+          allow(fetcher).to receive(:get).and_return(response)
+
+          expect{ fetcher.fetch_downloads_count(date: date) }
+            .to raise_error(ClientErrors::MissingReportError)
+        end
+      end
+
+      context "when other non-successful are returned" do
+        let(:tsv_body) do
+          <<~TSV
+          Provider\tSKU\tUnits\tApple Identifier\tProduct Type Identifier
+          MyVendor\tapp.sku\t3\tsome-other-id\t1
+          MyVendor\tapp.sku\t2\t#{env_params[:app_id]}\t7
+          TSV
+        end
+
+        let(:response) do
+          instance_double(
+            Net::HTTPServerError,
+            {
+              code: 504
+            }
+          )
+        end
+
+        it "raises an error" do
+          allow(fetcher).to receive(:get).and_return(response)
+
+          expect{ fetcher.fetch_downloads_count(date: date) }
+            .to raise_error(ClientErrors::SalesReportsAPIError)
+        end
       end
     end
   end
