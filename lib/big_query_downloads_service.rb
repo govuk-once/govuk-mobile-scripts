@@ -16,9 +16,7 @@ class BigQueryDownloadsService
   def upload_daily_downloads(download_rows)
     result = table.insert(download_rows)
 
-    if result.success?
-      puts "Inserted downloads"
-    else
+    if !result.success?
       result.insert_errors.each do |error_row|
         raise ClientErrors::BigQueryInsertError, error_row
       end
