@@ -14,8 +14,6 @@ module RetryingHttpClient
     IOError,
   ]
 
-  RETRY_STATUSES = [429, 500, 502, 503, 504].freeze
-
   def get(uri_str, headers: {})
     uri = URI(uri_str)
 
@@ -29,13 +27,7 @@ module RetryingHttpClient
       Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https") do |http|
         req = Net::HTTP::Get.new(uri, headers)
         req['Authorization'] = "Bearer #{headers[:token]}"
-        res = http.request(req)
-
-        if RETRY_STATUSES.include?(res.code.to_i)
-          raise "RetryableStatus: #{res.code}"
-        end
-
-        res
+        http.request(req)
       end
     end
   end

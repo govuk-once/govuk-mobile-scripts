@@ -1,8 +1,8 @@
-#!/usr/bin/env ruby
 # frozen_string_literal: true
 #
 require_relative "token_generator"
 require_relative "retrying_http_client"
+require_relative "client_errors"
 
 require 'csv'
 
@@ -12,12 +12,17 @@ class SalesReportsFetcher
   attr_accessor :frequency, :subtype, :type, :env_params
 
   SALES_REPORTS_API = URI('https://api.appstoreconnect.apple.com/v1/salesReports')
+  DOWNLOADS_PLATFORM = "iOS"
 
   def initialize(frequency:, subtype:, type:, env_params:)
     @frequency = frequency
     @subtype = subtype
     @type = type
     @env_params = env_params
+  end
+
+  def downloads_platform
+    DOWNLOADS_PLATFORM
   end
 
   def fetch_downloads_count(date:)
@@ -30,10 +35,18 @@ class SalesReportsFetcher
 
     res = get(uri, headers: headers)
 
-    gz_data = res.body
-    tsv = Zlib::GzipReader.new(StringIO.new(gz_data)).read
+    case res.code.to_i
+    when 200
+      gz_data = res.body
+      tsv = Zlib::GzipReader.new(StringIO.new(gz_data)).read
 
-    parse_sales_tsv(tsv)
+      parse_sales_tsv(tsv)
+    when 404, 500
+      # 500 also indicates report is missing
+      raise ClientErrors::MissingReportError, "HTTP code: #{res.code}"
+    else
+      raise ClientErrors::SalesReportsAPIError, "HTTP code: #{res.code}"
+    end
   end
 
   private
