@@ -16,7 +16,7 @@ class BigQueryDownloadsService
   def upload_daily_downloads(download_rows)
     result = table.insert(download_rows)
 
-    if !result.success?
+    unless result.success?
       result.insert_errors.each do |error_row|
         raise ClientErrors::BigQueryInsertError, error_row
       end
@@ -25,9 +25,11 @@ class BigQueryDownloadsService
 
   def existing_downloads(start_date, end_date)
     sql = <<~SQL
-    SELECT DISTINCT platform, date
-    FROM `#{table.project_id}.#{table.dataset_id}.#{table.table_id}`
-    WHERE date BETWEEN @start_date AND @end_date
+      SELECT DISTINCT platform, date
+      FROM `#{table.project_id}.#{table.dataset_id}.#{table.table_id}`
+      WHERE date
+      BETWEEN @start_date
+      AND @end_date
       AND count IS NOT NULL
     SQL
 
