@@ -1,0 +1,43 @@
+name: Daily Qualtrics export
+
+on:
+  schedule:
+    - cron:  '0 10 * * *'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-scheduled
+  cancel-in-progress: true
+
+jobs:
+  qualtrics-export:
+    name: Qualtrics export
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # pin@v7.0.1
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # pin@v1.346.0
+        with:
+          ruby-version: '4.0.10'
+          bundler-cache: true
+
+      - name: Get Secrets
+        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # pin@v3.0.1
+        with:
+          access_token: ${{ secrets.BW_ACCESS_TOKEN }}
+          base_url: https://vault.bitwarden.eu
+          secrets: |
+            7b8ea608-1224-4df4-bbfa-b45e0101581b > BIG_QUERY_GCP_KEY
+            d1ad4c34-a5df-42e3-9dfe-b51c00946a32 > BIG_QUERY_GCP_PROJECT
+            769467ea-1549-4bc0-b9e7-b51c009493fc > BIG_QUERY_GCP_DATASET
+            e1f5447c-7767-455c-a8b5-b51c00933d4f > QUALTRICS_API_TOKEN
+            10123d7c-6230-4ccb-af9d-b51c00941207 > QUALTRICS_DATACENTER
+            efcbe770-d307-4aa4-b5cb-b51c009439fd > QUALTRICS_ORGANISATION
+
+      - name: Bundle
+        run: bundle install
+
+      - name: Qualtrics export
+        run: bundle exec rake qualtrics_export
