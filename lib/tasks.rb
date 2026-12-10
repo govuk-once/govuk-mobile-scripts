@@ -4,6 +4,8 @@
 require_relative "sales_reports_fetcher"
 require_relative "big_query_downloads_service"
 require_relative "google_play_reports_fetcher"
+require_relative "qualtrics_exporter"
+require_relative "qualtrics_big_query_writer"
 
 class Tasks
   def update_daily_downloads(start_date:, end_date:)
@@ -48,6 +50,16 @@ class Tasks
       raise "Download sync errors:\n#{failures.join("\n")}"
     elsif failures.count > 0
       warn "Download sync errors:\n#{failures.join("\n")}"
+    end
+  end
+
+  def qualtrics_export
+    begin
+      export = QualtricsExporter.new.export_all
+      QualtricsBigQueryWriter.new.write(export)
+    rescue QualtricsExporter::Error, QualtricsBigQueryWriter::Error => e 
+      warn "Qualtrics export failed: #{e.message}"
+      exit 1
     end
   end
 

@@ -7,6 +7,8 @@ require_relative "../lib/sales_reports_fetcher"
 require_relative "../lib/big_query_downloads_service"
 require_relative "../lib/google_play_reports_fetcher"
 require_relative "../lib/tasks"
+require_relative "../lib/qualtrics_big_query_writer"
+require_relative "../lib/qualtrics_exporter"
 
 RSpec.describe Tasks do
 
@@ -23,8 +25,12 @@ RSpec.describe Tasks do
       "ASC_REPORTS_KEY"           => "asc-fake-key",
       "BIG_QUERY_GCP_KEY"         => "gcp-fake-key",
       "GOOGLE_PLAY_BUCKET_NAME"   => "pubsite_prod_rev_12345678",
-      "GOOGLE_PLAY_STATS_GCP_KEY" => "gcp-play-fake-key"
-
+      "GOOGLE_PLAY_STATS_GCP_KEY" => "gcp-play-fake-key",
+      "QUALTRICS_API_TOKEN"       => "qualtrics-fake-token",
+      "QUALTRICS_DATACENTER"      => "qualtrics-fake-datacenter",
+      "QUALTRICS_ORGANISATION"    => "qualtrics-fake-organisation",
+      "BIG_QUERY_GCP_PROJECT"     => "gcp-fake-project",
+      "BIG_QUERY_GCP_DATASET"     => "gcp-fake-dataset"
     }
   end
 
@@ -37,6 +43,9 @@ RSpec.describe Tasks do
       ["Android", (start_date).iso8601]
     ]
   end
+  let(:sales_fetcher_double) { instance_double(SalesReportsFetcher) }
+  let(:qualtrics_big_query_writer) { instance_double(QualtricsBigQueryWriter) }
+  let(:qualtrics_exporter) { instance_double(QualtricsExporter) }
 
   before do
     allow(SalesReportsFetcher).to receive(:new)
@@ -49,6 +58,10 @@ RSpec.describe Tasks do
       .and_return("Android")
     allow(BigQueryDownloadsService).to receive(:new)
       .and_return(downloads_service_double)
+    allow(QualtricsBigQueryWriter).to receive(:new)
+      .and_return(qualtrics_big_query_writer)
+    allow(QualtricsExporter).to receive(:new)
+      .and_return(qualtrics_exporter)
 
     allow(tasks).to receive(:puts)
     allow(tasks).to receive(:warn)
@@ -214,6 +227,97 @@ RSpec.describe Tasks do
             }
           ]
         )
+      end
+    end
+  end
+
+  describe "#qualtrics_export" do
+    context "when there are no errors" do
+      before do
+        allow(qualtrics_big_query_writer).to receive(:write)
+        allow(qualtrics_exporter).to receive(:export_all)
+      end
+
+      it "exports the survey data" do
+        ClimateControl.modify(env_vars) do
+          tasks.qualtrics_export()
+        end
+
+        expect(qualtrics_exporter).to have_received(:export_all).once
+        expect(qualtrics_big_query_writer).to have_received(:write).once
+      end
+    end
+
+    context "when the exporter raises an error" do
+      before do
+        allow(qualtrics_big_query_writer).to receive(:write)
+        allow(qualtrics_exporter).to receive(:export_all)
+          .and_raise(QualtricsExporter::Error, "Response export ES_123 failed")
+      end
+
+      it "warns and exits with status 1 without writing to BigQuery" do
+        ClimateControl.modify(env_vars) do
+          expect { tasks.qualtrics_export }
+            .to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
+        end
+
+        expect(tasks).to have_received(:warn)
+          .with("Qualtrics export failed: Response export ES_123 failed")
+        expect(qualtrics_big_query_writer).not_to have_received(:write)
+      end
+    end
+
+    context "when the writer cannot be created" do
+      before do
+        allow(qualtrics_exporter).to receive(:export_all).and_return({})
+        allow(QualtricsBigQueryWriter).to receive(:new)
+          .and_raise(QualtricsBigQueryWriter::Error, "Dataset gcp-fake-dataset not found")
+      end
+
+      it "warns and exits with status 1" do
+        ClimateControl.modify(env_vars) do
+          expect { tasks.qualtrics_export }
+            .to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
+        end
+
+        expect(tasks).to have_received(:warn)
+          .with("Qualtrics export failed: Dataset gcp-fake-dataset not found")
+      end
+    end
+
+    context "when the writer raises an error" do
+      before do
+        allow(qualtrics_exporter).to receive(:export_all).and_return({})
+        allow(qualtrics_big_query_writer).to receive(:write)
+          .and_raise(QualtricsBigQueryWriter::Error, "Load into surveys_staging failed")
+      end
+
+      it "warns and exits with status 1" do
+        ClimateControl.modify(env_vars) do
+          expect { tasks.qualtrics_export }
+            .to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
+        end
+
+        expect(qualtrics_exporter).to have_received(:export_all).once
+        expect(tasks).to have_received(:warn)
+          .with("Qualtrics export failed: Load into surveys_staging failed")
+      end
+    end
+
+    context "when an unexpected error is raised" do
+      before do
+        allow(qualtrics_big_query_writer).to receive(:write)
+        allow(qualtrics_exporter).to receive(:export_all)
+          .and_raise(KeyError, "key not found")
+      end
+
+      it "lets the error propagate" do
+        ClimateControl.modify(env_vars) do
+          expect { tasks.qualtrics_export }.to raise_error(KeyError, "key not found")
+        end
+
+        expect(tasks).not_to have_received(:warn)
+        expect(qualtrics_big_query_writer).not_to have_received(:write)
       end
     end
   end

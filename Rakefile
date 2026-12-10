@@ -21,3 +21,8 @@ task :update_daily_downloads do
     end_date: end_date
   )
 end
+
+desc "Export Qualtrics survey data and write to BigQuery"
+task :qualtrics_export do
+  Tasks.new.qualtrics_export()
+end

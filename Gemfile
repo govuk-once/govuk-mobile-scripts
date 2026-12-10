@@ -13,3 +13,5 @@ gem "retriable"
 
 gem "rspec"
 gem "climate_control"
+gem "rubocop"
+gem "dotenv"
